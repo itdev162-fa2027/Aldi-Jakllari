@@ -1,60 +1,46 @@
 import { useState, useEffect } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { getOrderById } from "../../services/api";
+import { getOrderBySessionId } from "../../services/api";
 import "./OrderSuccess.css";
 
-function OrderSuccess() {
+function OrderSuccess({ clearCart }) {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const orderId = searchParams.get("orderId");
 
   const [order, setOrder] = useState(null);
-  const [loading, setLoading] = useState(Boolean(orderId));
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
   useEffect(() => {
-    if (!orderId) return;
+    const sessionId = searchParams.get("session_id");
 
-    let active = true;
+    if (!sessionId) {
+      setError("No session ID found");
+      setLoading(false);
+      return;
+    }
 
     const fetchOrder = async () => {
       try {
         setLoading(true);
-        const orderData = await getOrderById(orderId);
-        if (!active) return;
+        const orderData = await getOrderBySessionId(sessionId);
         setOrder(orderData);
+
+        // Empty the cart once Stripe reports the order paid
+        if (orderData.status === 1) {
+          clearCart();
+        }
         setError(null);
       } catch (err) {
-        if (!active) return;
         setError("Failed to load order details. Please contact support.");
         console.error(err);
       } finally {
-        if (active) {
-          setLoading(false);
-        }
+        setLoading(false);
       }
     };
 
     fetchOrder();
-
-    return () => {
-      active = false;
-    };
-  }, [orderId]);
-
-  if (!orderId) {
-    return (
-      <div className="order-success-container">
-        <div className="error-state">
-          <h2>Unable to Load Order</h2>
-          <p>No order ID found</p>
-          <button onClick={() => navigate("/")} className="home-button">
-            Return to Home
-          </button>
-        </div>
-      </div>
-    );
-  }
+  }, [searchParams, clearCart]);
 
   if (loading) {
     return (
